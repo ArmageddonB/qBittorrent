@@ -425,6 +425,16 @@ namespace BitTorrent
         void setMultiConnectionsPerPeerIDEnabled(bool enabled) override;
         bool isUploadDisabled() const override;
         void setUploadDisabled(bool disabled) override;
+        bool isAnnouncePublicAsLeecher() const override;
+        void setAnnouncePublicAsLeecher(bool enabled) override;
+        bool isAnnouncePublicHideDownloaded() const override;
+        void setAnnouncePublicHideDownloaded(bool enabled) override;
+        bool isAnnouncePublicHideUploaded() const override;
+        void setAnnouncePublicHideUploaded(bool enabled) override;
+        bool isAnnouncePublicHideCorrupt() const override;
+        void setAnnouncePublicHideCorrupt(bool enabled) override;
+        bool isAnnouncePublicNoCompletedEvent() const override;
+        void setAnnouncePublicNoCompletedEvent(bool enabled) override;
         bool validateHTTPSTrackerCertificate() const override;
         void setValidateHTTPSTrackerCertificate(bool enabled) override;
         bool isSSRFMitigationEnabled() const override;
@@ -741,6 +751,11 @@ namespace BitTorrent
         CachedSettingValue<bool> m_multiConnectionsPerIpEnabled;
         CachedSettingValue<bool> m_multiConnectionsPerPeerIDEnabled;
         CachedSettingValue<bool> m_isUploadDisabled;
+        CachedSettingValue<bool> m_announcePublicAsLeecher;
+        CachedSettingValue<bool> m_announcePublicHideDownloaded;
+        CachedSettingValue<bool> m_announcePublicHideUploaded;
+        CachedSettingValue<bool> m_announcePublicHideCorrupt;
+        CachedSettingValue<bool> m_announcePublicNoCompletedEvent;
         CachedSettingValue<bool> m_validateHTTPSTrackerCertificate;
         CachedSettingValue<bool> m_SSRFMitigationEnabled;
         CachedSettingValue<bool> m_blockPeersOnPrivilegedPorts;

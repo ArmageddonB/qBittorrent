@@ -47,6 +47,8 @@
 #include <QStringList>
 #include <QTimer>
 
+#include <libtorrent/settings_pack.hpp>  // for TORRENT_HAS_ANNOUNCE_PRIVACY_OPTIONS
+
 #include "base/bittorrent/session.h"
 #include "base/global.h"
 #include "base/interfaces/iapplication.h"
@@ -510,6 +512,14 @@ void AppController::preferencesAction()
     data[u"enable_multi_connections_from_same_peer_id"_s] = session->multiConnectionsPerPeerIDEnabled();
     // Disable uploading
     data[u"disable_upload"_s] = session->isUploadDisabled();
+#ifdef TORRENT_HAS_ANNOUNCE_PRIVACY_OPTIONS
+    // Announce privacy options (public torrents only)
+    data[u"announce_public_as_leecher"_s] = session->isAnnouncePublicAsLeecher();
+    data[u"announce_public_hide_downloaded"_s] = session->isAnnouncePublicHideDownloaded();
+    data[u"announce_public_hide_uploaded"_s] = session->isAnnouncePublicHideUploaded();
+    data[u"announce_public_hide_corrupt"_s] = session->isAnnouncePublicHideCorrupt();
+    data[u"announce_public_no_completed_event"_s] = session->isAnnouncePublicNoCompletedEvent();
+#endif
     // Validate HTTPS tracker certificate
     data[u"validate_https_tracker_certificate"_s] = session->validateHTTPSTrackerCertificate();
     // SSRF mitigation
@@ -1227,6 +1237,19 @@ void AppController::setPreferencesAction()
     // Disable uploading
     if (hasKey(u"disable_upload"_s))
         session->setUploadDisabled(it.value().toBool());
+#ifdef TORRENT_HAS_ANNOUNCE_PRIVACY_OPTIONS
+    // Announce privacy options (public torrents only)
+    if (hasKey(u"announce_public_as_leecher"_s))
+        session->setAnnouncePublicAsLeecher(it.value().toBool());
+    if (hasKey(u"announce_public_hide_downloaded"_s))
+        session->setAnnouncePublicHideDownloaded(it.value().toBool());
+    if (hasKey(u"announce_public_hide_uploaded"_s))
+        session->setAnnouncePublicHideUploaded(it.value().toBool());
+    if (hasKey(u"announce_public_hide_corrupt"_s))
+        session->setAnnouncePublicHideCorrupt(it.value().toBool());
+    if (hasKey(u"announce_public_no_completed_event"_s))
+        session->setAnnouncePublicNoCompletedEvent(it.value().toBool());
+#endif
     // Validate HTTPS tracker certificate
     if (hasKey(u"validate_https_tracker_certificate"_s))
         session->setValidateHTTPSTrackerCertificate(it.value().toBool());

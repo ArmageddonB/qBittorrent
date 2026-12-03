@@ -36,6 +36,7 @@
 #include <QLabel>
 #include <QNetworkInterface>
 
+#include <libtorrent/settings_pack.hpp>  // for TORRENT_HAS_ANNOUNCE_PRIVACY_OPTIONS
 #include <libtorrent/version.hpp>
 
 #include "base/bittorrent/session.h"
@@ -161,6 +162,13 @@ namespace
         MULTI_CONNECTIONS_PER_PEER_ID,
 #endif
         DISABLE_UPLOAD,
+#ifdef TORRENT_HAS_ANNOUNCE_PRIVACY_OPTIONS
+        ANNOUNCE_PUBLIC_AS_LEECHER,
+        ANNOUNCE_PUBLIC_HIDE_DOWNLOADED,
+        ANNOUNCE_PUBLIC_HIDE_UPLOADED,
+        ANNOUNCE_PUBLIC_HIDE_CORRUPT,
+        ANNOUNCE_PUBLIC_NO_COMPLETED_EVENT,
+#endif
         VALIDATE_HTTPS_TRACKER_CERTIFICATE,
         SSRF_MITIGATION,
         BLOCK_PEERS_ON_PRIVILEGED_PORTS,
@@ -316,6 +324,14 @@ void AdvancedSettings::saveAdvancedSettings() const
 #endif
     // Disable uploading
     session->setUploadDisabled(m_checkBoxDisableUpload.isChecked());
+#ifdef TORRENT_HAS_ANNOUNCE_PRIVACY_OPTIONS
+    // Announce privacy options (public torrents only)
+    session->setAnnouncePublicAsLeecher(m_checkBoxAnnouncePublicAsLeecher.isChecked());
+    session->setAnnouncePublicHideDownloaded(m_checkBoxAnnouncePublicHideDownloaded.isChecked());
+    session->setAnnouncePublicHideUploaded(m_checkBoxAnnouncePublicHideUploaded.isChecked());
+    session->setAnnouncePublicHideCorrupt(m_checkBoxAnnouncePublicHideCorrupt.isChecked());
+    session->setAnnouncePublicNoCompletedEvent(m_checkBoxAnnouncePublicNoCompletedEvent.isChecked());
+#endif
     // Validate HTTPS tracker certificate
     session->setValidateHTTPSTrackerCertificate(m_checkBoxValidateHTTPSTrackerCertificate.isChecked());
     // SSRF mitigation
@@ -811,6 +827,24 @@ void AdvancedSettings::loadAdvancedSettings()
     // Disable uploading
     m_checkBoxDisableUpload.setChecked(session->isUploadDisabled());
     addRow(DISABLE_UPLOAD, tr("Disable uploading (never send any piece data to peers)"), &m_checkBoxDisableUpload);
+#ifdef TORRENT_HAS_ANNOUNCE_PRIVACY_OPTIONS
+    // Announce privacy options. Private torrents are never affected (checked inside libtorrent).
+    m_checkBoxAnnouncePublicAsLeecher.setChecked(session->isAnnouncePublicAsLeecher());
+    addRow(ANNOUNCE_PUBLIC_AS_LEECHER, tr("Public torrents only: report as leecher (0% done) to trackers")
+            , &m_checkBoxAnnouncePublicAsLeecher);
+    m_checkBoxAnnouncePublicHideDownloaded.setChecked(session->isAnnouncePublicHideDownloaded());
+    addRow(ANNOUNCE_PUBLIC_HIDE_DOWNLOADED, tr("Public torrents only: report 0 downloaded to trackers")
+            , &m_checkBoxAnnouncePublicHideDownloaded);
+    m_checkBoxAnnouncePublicHideUploaded.setChecked(session->isAnnouncePublicHideUploaded());
+    addRow(ANNOUNCE_PUBLIC_HIDE_UPLOADED, tr("Public torrents only: report 0 uploaded to trackers")
+            , &m_checkBoxAnnouncePublicHideUploaded);
+    m_checkBoxAnnouncePublicHideCorrupt.setChecked(session->isAnnouncePublicHideCorrupt());
+    addRow(ANNOUNCE_PUBLIC_HIDE_CORRUPT, tr("Public torrents only: report 0 corrupt to trackers")
+            , &m_checkBoxAnnouncePublicHideCorrupt);
+    m_checkBoxAnnouncePublicNoCompletedEvent.setChecked(session->isAnnouncePublicNoCompletedEvent());
+    addRow(ANNOUNCE_PUBLIC_NO_COMPLETED_EVENT, tr("Public torrents only: don't announce \"completed\" event")
+            , &m_checkBoxAnnouncePublicNoCompletedEvent);
+#endif
     // Validate HTTPS tracker certificate
     m_checkBoxValidateHTTPSTrackerCertificate.setChecked(session->validateHTTPSTrackerCertificate());
     addRow(VALIDATE_HTTPS_TRACKER_CERTIFICATE, (tr("Validate HTTPS tracker certificates")

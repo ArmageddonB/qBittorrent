@@ -448,6 +448,18 @@ namespace BitTorrent
         virtual void setMultiConnectionsPerPeerIDEnabled(bool enabled) = 0;
         virtual bool isUploadDisabled() const = 0;
         virtual void setUploadDisabled(bool disabled) = 0;
+        // Announce privacy options. They only take effect with the patched libtorrent
+        // (TORRENT_HAS_ANNOUNCE_PRIVACY_OPTIONS) and only for PUBLIC torrents.
+        virtual bool isAnnouncePublicAsLeecher() const = 0;
+        virtual void setAnnouncePublicAsLeecher(bool enabled) = 0;
+        virtual bool isAnnouncePublicHideDownloaded() const = 0;
+        virtual void setAnnouncePublicHideDownloaded(bool enabled) = 0;
+        virtual bool isAnnouncePublicHideUploaded() const = 0;
+        virtual void setAnnouncePublicHideUploaded(bool enabled) = 0;
+        virtual bool isAnnouncePublicHideCorrupt() const = 0;
+        virtual void setAnnouncePublicHideCorrupt(bool enabled) = 0;
+        virtual bool isAnnouncePublicNoCompletedEvent() const = 0;
+        virtual void setAnnouncePublicNoCompletedEvent(bool enabled) = 0;
         virtual bool validateHTTPSTrackerCertificate() const = 0;
         virtual void setValidateHTTPSTrackerCertificate(bool enabled) = 0;
         virtual bool isSSRFMitigationEnabled() const = 0;

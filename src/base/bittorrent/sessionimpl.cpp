@@ -555,6 +555,11 @@ SessionImpl::SessionImpl(QObject *parent)
     , m_multiConnectionsPerIpEnabled(BITTORRENT_SESSION_KEY(u"MultiConnectionsPerIp"_s), false)
     , m_multiConnectionsPerPeerIDEnabled(BITTORRENT_SESSION_KEY(u"MultiConnectionsPerPeerID"_s), false)
     , m_isUploadDisabled(BITTORRENT_SESSION_KEY(u"UploadDisabled"_s), false)
+    , m_announcePublicAsLeecher(BITTORRENT_SESSION_KEY(u"AnnouncePublicAsLeecher"_s), false)
+    , m_announcePublicHideDownloaded(BITTORRENT_SESSION_KEY(u"AnnouncePublicHideDownloaded"_s), false)
+    , m_announcePublicHideUploaded(BITTORRENT_SESSION_KEY(u"AnnouncePublicHideUploaded"_s), false)
+    , m_announcePublicHideCorrupt(BITTORRENT_SESSION_KEY(u"AnnouncePublicHideCorrupt"_s), false)
+    , m_announcePublicNoCompletedEvent(BITTORRENT_SESSION_KEY(u"AnnouncePublicNoCompletedEvent"_s), false)
     , m_validateHTTPSTrackerCertificate(BITTORRENT_SESSION_KEY(u"ValidateHTTPSTrackerCertificate"_s), true)
     , m_SSRFMitigationEnabled(BITTORRENT_SESSION_KEY(u"SSRFMitigation"_s), true)
     , m_blockPeersOnPrivilegedPorts(BITTORRENT_SESSION_KEY(u"BlockPeersOnPrivilegedPorts"_s), false)
@@ -2312,6 +2317,19 @@ lt::settings_pack SessionImpl::loadLTSettings() const
         settingsPack.set_int(lt::settings_pack::allowed_fast_set_size, 0);
         settingsPack.set_int(lt::settings_pack::suggest_mode, lt::settings_pack::no_piece_suggestions);
     }
+
+#ifdef TORRENT_HAS_ANNOUNCE_PRIVACY_OPTIONS
+    // Announce privacy options (patched libtorrent, see dist/libtorrent/announce-privacy-options.patch).
+    // ===== PUBLIC/PRIVATE CHECK =====
+    // qBittorrent only switches the options on. The public/private decision is made inside
+    // libtorrent, per torrent, in `torrent::announce_privacy_applies()`, so private torrents
+    // always report the real values no matter what is set here.
+    settingsPack.set_bool(lt::settings_pack::announce_public_as_leecher, isAnnouncePublicAsLeecher());
+    settingsPack.set_bool(lt::settings_pack::announce_public_hide_downloaded, isAnnouncePublicHideDownloaded());
+    settingsPack.set_bool(lt::settings_pack::announce_public_hide_uploaded, isAnnouncePublicHideUploaded());
+    settingsPack.set_bool(lt::settings_pack::announce_public_hide_corrupt, isAnnouncePublicHideCorrupt());
+    settingsPack.set_bool(lt::settings_pack::announce_public_no_completed_event, isAnnouncePublicNoCompletedEvent());
+#endif
 
     return settingsPack;
 }
@@ -5400,6 +5418,76 @@ void SessionImpl::setUploadDisabled(const bool disabled)
     configureDeferred();
 
     LogMsg(tr("Uploading: %1").arg(disabled ? tr("DISABLED") : tr("ENABLED")), Log::INFO);
+}
+
+bool SessionImpl::isAnnouncePublicAsLeecher() const
+{
+    return m_announcePublicAsLeecher;
+}
+
+void SessionImpl::setAnnouncePublicAsLeecher(const bool enabled)
+{
+    if (enabled == m_announcePublicAsLeecher)
+        return;
+
+    m_announcePublicAsLeecher = enabled;
+    configureDeferred();
+}
+
+bool SessionImpl::isAnnouncePublicHideDownloaded() const
+{
+    return m_announcePublicHideDownloaded;
+}
+
+void SessionImpl::setAnnouncePublicHideDownloaded(const bool enabled)
+{
+    if (enabled == m_announcePublicHideDownloaded)
+        return;
+
+    m_announcePublicHideDownloaded = enabled;
+    configureDeferred();
+}
+
+bool SessionImpl::isAnnouncePublicHideUploaded() const
+{
+    return m_announcePublicHideUploaded;
+}
+
+void SessionImpl::setAnnouncePublicHideUploaded(const bool enabled)
+{
+    if (enabled == m_announcePublicHideUploaded)
+        return;
+
+    m_announcePublicHideUploaded = enabled;
+    configureDeferred();
+}
+
+bool SessionImpl::isAnnouncePublicHideCorrupt() const
+{
+    return m_announcePublicHideCorrupt;
+}
+
+void SessionImpl::setAnnouncePublicHideCorrupt(const bool enabled)
+{
+    if (enabled == m_announcePublicHideCorrupt)
+        return;
+
+    m_announcePublicHideCorrupt = enabled;
+    configureDeferred();
+}
+
+bool SessionImpl::isAnnouncePublicNoCompletedEvent() const
+{
+    return m_announcePublicNoCompletedEvent;
+}
+
+void SessionImpl::setAnnouncePublicNoCompletedEvent(const bool enabled)
+{
+    if (enabled == m_announcePublicNoCompletedEvent)
+        return;
+
+    m_announcePublicNoCompletedEvent = enabled;
+    configureDeferred();
 }
 
 bool SessionImpl::validateHTTPSTrackerCertificate() const

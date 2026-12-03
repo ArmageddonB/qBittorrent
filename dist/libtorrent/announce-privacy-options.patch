@@ -1,0 +1,135 @@
+diff --git a/include/libtorrent/aux_/torrent.hpp b/include/libtorrent/aux_/torrent.hpp
+index 65a6da9..85a9b5a 100644
+--- a/include/libtorrent/aux_/torrent.hpp
++++ b/include/libtorrent/aux_/torrent.hpp
+@@ -905,6 +905,11 @@ namespace libtorrent::aux {
+ 		// the per-tracker fields (trackerid, url, i2p bit).
+ 		tracker_request build_tracker_request(event_t e);
+ 
++		// ===== PUBLIC/PRIVATE CHECK =====
++		// true only for public torrents (metadata known, "private" flag not set).
++		// The announce privacy settings are ignored whenever this returns false.
++		bool announce_privacy_applies() const;
++
+ 		// resolves the event type, sends req to the tracker for a single
+ 		// endpoint/info-hash, and updates that endpoint's announce state
+ 		// (updating, next_announce, min_announce) and posts the
+diff --git a/include/libtorrent/settings_pack.hpp b/include/libtorrent/settings_pack.hpp
+index 3cf3a1c..f1f4164 100644
+--- a/include/libtorrent/settings_pack.hpp
++++ b/include/libtorrent/settings_pack.hpp
+@@ -40,6 +40,10 @@ see LICENSE file.
+ //
+ // Each configuration option is named with an enum value inside the
+ // settings_pack class. These are the available settings:
++
++// Marker so applications can detect the announce privacy options patch at compile time
++#define TORRENT_HAS_ANNOUNCE_PRIVACY_OPTIONS 1
++
+ namespace libtorrent {
+ 
+ namespace aux {
+@@ -1087,6 +1091,23 @@ namespace aux {
+ 			// naturally evicted.
+ 			apply_filter_to_dht,
+ 
++			// ===== announce privacy options (qBittorrent fork patch) =====
++			// These only change what is REPORTED to trackers, not what is
++			// transferred. They apply to PUBLIC torrents only: a torrent whose
++			// metadata is known and whose "private" flag is not set. See
++			// torrent::announce_privacy_applies() in src/torrent.cpp.
++			//
++			// report left = total size, i.e. "0% done"
++			announce_public_as_leecher,
++			// report downloaded = 0
++			announce_public_hide_downloaded,
++			// report uploaded = 0
++			announce_public_hide_uploaded,
++			// report corrupt = 0
++			announce_public_hide_corrupt,
++			// never send the "completed" event
++			announce_public_no_completed_event,
++
+ 			max_bool_setting_internal
+ 		};
+ 
+diff --git a/src/settings_pack.cpp b/src/settings_pack.cpp
+index 6d00dd9..7781e51 100644
+--- a/src/settings_pack.cpp
++++ b/src/settings_pack.cpp
+@@ -221,6 +221,11 @@ namespace {
+ 		SET(disk_disable_copy_on_write, false, nullptr),
+ 		SET(allow_multiple_connections_per_pid, false, nullptr),
+ 		SET(apply_filter_to_dht, true, nullptr),
++		SET(announce_public_as_leecher, false, nullptr),
++		SET(announce_public_hide_downloaded, false, nullptr),
++		SET(announce_public_hide_uploaded, false, nullptr),
++		SET(announce_public_hide_corrupt, false, nullptr),
++		SET(announce_public_no_completed_event, false, nullptr),
+ 	}});
+ 
+ 	CONSTEXPR_SETTINGS
+diff --git a/src/torrent.cpp b/src/torrent.cpp
+index 5b90b91..5ab7702 100644
+--- a/src/torrent.cpp
++++ b/src/torrent.cpp
+@@ -3530,6 +3530,26 @@ aux::vector<download_priority_t, piece_index_t> file_to_piece_prio(
+ 		}
+ 		if (req.downloaded < 0) req.downloaded = 0;
+ 
++		// ===== PUBLIC/PRIVATE CHECK =====
++		// Announce privacy options. Skipped entirely for private torrents,
++		// so private trackers always receive the real values above.
++		if (announce_privacy_applies())
++		{
++			auto const& s = settings();
++			if (s.get_bool(settings_pack::announce_public_as_leecher))
++				req.left = m_torrent_file->total_size();
++			if (s.get_bool(settings_pack::announce_public_hide_downloaded))
++			{
++				req.downloaded = 0;
++				// redundant = duplicate data downloaded, also reveals downloading
++				req.redundant = 0;
++			}
++			if (s.get_bool(settings_pack::announce_public_hide_uploaded))
++				req.uploaded = 0;
++			if (s.get_bool(settings_pack::announce_public_hide_corrupt))
++				req.corrupt = 0;
++		}
++
+ 		req.event = e;
+ 
+ 		// since sending our IPv4/v6 address to the tracker may be sensitive. Only
+@@ -3561,6 +3581,19 @@ aux::vector<download_priority_t, piece_index_t> file_to_piece_prio(
+ 		return req;
+ 	}
+ 
++	// ===== PUBLIC/PRIVATE CHECK =====
++	// This is the one place that decides public vs. private for the announce
++	// privacy options. The "private" flag comes from the .torrent file's info
++	// dictionary ("private": 1, BEP 27) and is read in torrent_info.cpp.
++	// If the metadata isn't known yet (magnet link), the torrent is treated as
++	// private, so nothing is changed by mistake on a private tracker.
++	bool torrent::announce_privacy_applies() const
++	{
++		return m_torrent_file
++			&& m_torrent_file->is_valid()
++			&& !m_torrent_file->priv();
++	}
++
+ 	void torrent::send_tracker_request(tracker_request& req,
+ 		aux::announce_endpoint& aep,
+ 		aux::announce_infohash& a,
+@@ -3574,7 +3607,11 @@ aux::vector<download_priority_t, piece_index_t> file_to_piece_prio(
+ 		{
+ 			if (!a.start_sent)
+ 				req.event = event_t::started;
+-			else if (!m_complete_sent && !a.complete_sent && is_seed())
++			else if (!m_complete_sent && !a.complete_sent && is_seed()
++				// ===== PUBLIC/PRIVATE CHECK =====
++				// the "completed" event is only suppressed for public torrents
++				&& !(announce_privacy_applies()
++					&& settings().get_bool(settings_pack::announce_public_no_completed_event)))
+ 			{
+ 				req.event = event_t::completed;
+ 			}

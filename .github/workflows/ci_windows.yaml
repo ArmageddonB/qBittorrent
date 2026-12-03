@@ -131,13 +131,19 @@ jobs:
 
       - name: Install libtorrent
         run: |
-          git clone `
+          git -c core.autocrlf=false clone `
             --branch v${{ matrix.libtorrent.version }} `
             --depth 1 `
             --recurse-submodules `
             https://github.com/arvidn/libtorrent.git `
             ${{ env.libtorrent_path }}
           cd ${{ env.libtorrent_path }}
+          # Fork patch: announce privacy options (public torrents only). Written for libtorrent 2.1.x
+          if ("${{ matrix.libtorrent.version }}".StartsWith("2.1."))
+          {
+            git apply --verbose "${{ github.workspace }}/dist/libtorrent/announce-privacy-options.patch"
+            if ($LASTEXITCODE -ne 0) { throw "Applying announce-privacy-options.patch failed" }
+          }
           $env:CFLAGS+=" /guard:cf"
           $env:CXXFLAGS+=" /guard:cf"
           $env:LDFLAGS+=" /GUARD:CF"
