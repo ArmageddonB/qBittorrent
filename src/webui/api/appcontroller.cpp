@@ -512,6 +512,9 @@ void AppController::preferencesAction()
     data[u"enable_multi_connections_from_same_peer_id"_s] = session->multiConnectionsPerPeerIDEnabled();
     // Disable uploading
     data[u"disable_upload"_s] = session->isUploadDisabled();
+    // Kill switch (blocking = switch is armed and the selected interface is currently unusable)
+    data[u"kill_switch"_s] = session->isKillSwitchEnabled();
+    data[u"kill_switch_blocking"_s] = session->isKillSwitchBlocking();
 #ifdef TORRENT_HAS_ANNOUNCE_PRIVACY_OPTIONS
     // Announce privacy options (public torrents only)
     data[u"announce_public_as_leecher"_s] = session->isAnnouncePublicAsLeecher();
@@ -1237,6 +1240,9 @@ void AppController::setPreferencesAction()
     // Disable uploading
     if (hasKey(u"disable_upload"_s))
         session->setUploadDisabled(it.value().toBool());
+    // Kill switch
+    if (hasKey(u"kill_switch"_s))
+        session->setKillSwitchEnabled(it.value().toBool());
 #ifdef TORRENT_HAS_ANNOUNCE_PRIVACY_OPTIONS
     // Announce privacy options (public torrents only)
     if (hasKey(u"announce_public_as_leecher"_s))

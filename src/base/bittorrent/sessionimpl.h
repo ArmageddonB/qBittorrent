@@ -425,6 +425,9 @@ namespace BitTorrent
         void setMultiConnectionsPerPeerIDEnabled(bool enabled) override;
         bool isUploadDisabled() const override;
         void setUploadDisabled(bool disabled) override;
+        bool isKillSwitchEnabled() const override;
+        void setKillSwitchEnabled(bool enabled) override;
+        bool isKillSwitchBlocking() const override;
         bool isAnnouncePublicAsLeecher() const override;
         void setAnnouncePublicAsLeecher(bool enabled) override;
         bool isAnnouncePublicHideDownloaded() const override;
@@ -751,6 +754,7 @@ namespace BitTorrent
         CachedSettingValue<bool> m_multiConnectionsPerIpEnabled;
         CachedSettingValue<bool> m_multiConnectionsPerPeerIDEnabled;
         CachedSettingValue<bool> m_isUploadDisabled;
+        CachedSettingValue<bool> m_isKillSwitchEnabled;
         CachedSettingValue<bool> m_announcePublicAsLeecher;
         CachedSettingValue<bool> m_announcePublicHideDownloaded;
         CachedSettingValue<bool> m_announcePublicHideUploaded;
@@ -842,6 +846,12 @@ namespace BitTorrent
         bool m_deferredConfigureScheduled = false;
         bool m_IPFilteringConfigured = false;
         mutable bool m_listenInterfaceConfigured = false;
+
+        // ===== KILL SWITCH =====
+        bool isBoundInterfaceUsable() const;
+        void checkKillSwitch();
+        QTimer *m_killSwitchTimer = nullptr;
+        bool m_killSwitchWasBlocking = false;
 
         QString m_additionalTrackersFromURL;
         QTimer *m_updateTrackersFromURLTimer = nullptr;

@@ -448,6 +448,11 @@ namespace BitTorrent
         virtual void setMultiConnectionsPerPeerIDEnabled(bool enabled) = 0;
         virtual bool isUploadDisabled() const = 0;
         virtual void setUploadDisabled(bool disabled) = 0;
+        // Network kill switch: when enabled, BitTorrent traffic is only allowed while the selected
+        // network interface / address is up. Otherwise everything is bound to loopback (no internet).
+        virtual bool isKillSwitchEnabled() const = 0;
+        virtual void setKillSwitchEnabled(bool enabled) = 0;
+        virtual bool isKillSwitchBlocking() const = 0;
         // Announce privacy options. They only take effect with the patched libtorrent
         // (TORRENT_HAS_ANNOUNCE_PRIVACY_OPTIONS) and only for PUBLIC torrents.
         virtual bool isAnnouncePublicAsLeecher() const = 0;

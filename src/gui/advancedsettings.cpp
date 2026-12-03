@@ -162,6 +162,7 @@ namespace
         MULTI_CONNECTIONS_PER_PEER_ID,
 #endif
         DISABLE_UPLOAD,
+        KILL_SWITCH,
 #ifdef TORRENT_HAS_ANNOUNCE_PRIVACY_OPTIONS
         ANNOUNCE_PUBLIC_AS_LEECHER,
         ANNOUNCE_PUBLIC_HIDE_DOWNLOADED,
@@ -356,6 +357,8 @@ void AdvancedSettings::saveAdvancedSettings() const
     // Construct a QHostAddress to filter malformed strings
     const QHostAddress ifaceAddr {m_comboBoxInterfaceAddress.currentData().toString()};
     session->setNetworkInterfaceAddress(ifaceAddr.toString());
+    // Kill switch (saved after the interface so it is evaluated against the new interface)
+    session->setKillSwitchEnabled(m_checkBoxKillSwitch.isChecked());
     // Announce IP
     // Construct a QHostAddress to filter malformed strings
     const QHostAddress addr(m_lineEditAnnounceIP.text().trimmed());
@@ -902,6 +905,9 @@ void AdvancedSettings::loadAdvancedSettings()
     // Network interface address
     updateInterfaceAddressCombo();
     addRow(NETWORK_IFACE_ADDRESS, tr("Optional IP address to bind to"), &m_comboBoxInterfaceAddress);
+    // Kill switch
+    m_checkBoxKillSwitch.setChecked(session->isKillSwitchEnabled());
+    addRow(KILL_SWITCH, tr("Kill switch: block all BitTorrent traffic unless the selected network interface is up (select your VPN interface above)"), &m_checkBoxKillSwitch);
     // Announce IP
     m_lineEditAnnounceIP.setText(session->announceIP());
     addRow(ANNOUNCE_IP, (tr("IP address reported to trackers (requires restart)")

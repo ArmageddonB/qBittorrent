@@ -555,6 +555,7 @@ SessionImpl::SessionImpl(QObject *parent)
     , m_multiConnectionsPerIpEnabled(BITTORRENT_SESSION_KEY(u"MultiConnectionsPerIp"_s), false)
     , m_multiConnectionsPerPeerIDEnabled(BITTORRENT_SESSION_KEY(u"MultiConnectionsPerPeerID"_s), false)
     , m_isUploadDisabled(BITTORRENT_SESSION_KEY(u"UploadDisabled"_s), false)
+    , m_isKillSwitchEnabled(BITTORRENT_SESSION_KEY(u"KillSwitchEnabled"_s), false)
     , m_announcePublicAsLeecher(BITTORRENT_SESSION_KEY(u"AnnouncePublicAsLeecher"_s), false)
     , m_announcePublicHideDownloaded(BITTORRENT_SESSION_KEY(u"AnnouncePublicHideDownloaded"_s), false)
     , m_announcePublicHideUploaded(BITTORRENT_SESSION_KEY(u"AnnouncePublicHideUploaded"_s), false)
@@ -765,6 +766,16 @@ SessionImpl::SessionImpl(QObject *parent)
         updateTrackersFromFile();
         updateTrackersFromURL();
         m_updateTrackersFromURLTimer->start();
+    }
+
+    // ===== KILL SWITCH =====
+    m_killSwitchTimer = new QTimer(this);
+    m_killSwitchTimer->setInterval(2s);
+    connect(m_killSwitchTimer, &QTimer::timeout, this, &SessionImpl::checkKillSwitch);
+    if (isKillSwitchEnabled())
+    {
+        m_killSwitchWasBlocking = isKillSwitchBlocking();
+        m_killSwitchTimer->start();
     }
 }
 
@@ -2348,7 +2359,11 @@ void SessionImpl::applyNetworkInterfacesSettings(lt::settings_pack &settingsPack
     if (isSSLEnabled())
         portStrings.append(u':' + QString::number(sslPort()) + u's');
 
-    for (const QString &ip : asConst(getListeningIPs()))
+    // ===== KILL SWITCH =====
+    // While blocking, listen and connect ONLY on loopback. A socket bound to 127.0.0.1 cannot reach
+    // the internet, so nothing can leave through the normal network connection.
+    const QStringList listeningIPs = isKillSwitchBlocking() ? QStringList {u"127.0.0.1"_s} : getListeningIPs();
+    for (const QString &ip : asConst(listeningIPs))
     {
         const QHostAddress addr {ip};
         if (!addr.isNull())
@@ -5418,6 +5433,96 @@ void SessionImpl::setUploadDisabled(const bool disabled)
     configureDeferred();
 
     LogMsg(tr("Uploading: %1").arg(disabled ? tr("DISABLED") : tr("ENABLED")), Log::INFO);
+}
+
+// ===== KILL SWITCH =====
+bool SessionImpl::isKillSwitchEnabled() const
+{
+    return m_isKillSwitchEnabled;
+}
+
+void SessionImpl::setKillSwitchEnabled(const bool enabled)
+{
+    if (enabled == m_isKillSwitchEnabled)
+        return;
+
+    m_isKillSwitchEnabled = enabled;
+    if (m_killSwitchTimer)
+    {
+        if (enabled)
+            m_killSwitchTimer->start();
+        else
+            m_killSwitchTimer->stop();
+    }
+
+    LogMsg(tr("Network kill switch: %1").arg(enabled ? tr("ENABLED") : tr("DISABLED")), Log::INFO);
+    // Re-apply the interface settings right away (blocks at once if the interface is not usable)
+    m_killSwitchWasBlocking = isKillSwitchBlocking();
+    configureListeningInterface();
+}
+
+// True when the kill switch is armed AND the selected interface / address is not usable.
+bool SessionImpl::isKillSwitchBlocking() const
+{
+    return isKillSwitchEnabled() && !isBoundInterfaceUsable();
+}
+
+// The selected interface counts as usable only if it exists, is up and running, and (if an address
+// was chosen) really carries that address. "Any interface / all addresses" is NOT usable: a kill
+// switch without a chosen interface has nothing to protect against, so it blocks and says so.
+bool SessionImpl::isBoundInterfaceUsable() const
+{
+    const QString ifaceName = networkInterface();
+    const QString ifaceAddr = networkInterfaceAddress();
+    const bool wildcardAddr = ifaceAddr.isEmpty() || (ifaceAddr == u"0.0.0.0") || (ifaceAddr == u"::");
+
+    if (ifaceName.isEmpty())
+    {
+        // No interface chosen: only a concrete address can pin the traffic
+        if (wildcardAddr)
+            return false;
+
+        const QHostAddress wanted {ifaceAddr};
+        return !wanted.isNull() && QNetworkInterface::allAddresses().contains(wanted);
+    }
+
+    const QNetworkInterface iface = QNetworkInterface::interfaceFromName(ifaceName);
+    if (!iface.isValid())
+        return false;
+
+    const auto flags = iface.flags();
+    if (!(flags.testFlag(QNetworkInterface::IsUp) && flags.testFlag(QNetworkInterface::IsRunning)))
+        return false;
+
+    const QList<QNetworkAddressEntry> entries = iface.addressEntries();
+    if (entries.isEmpty())
+        return false;
+
+    if (wildcardAddr)
+        return true;
+
+    const QHostAddress wanted {ifaceAddr};
+    return std::any_of(entries.cbegin(), entries.cend()
+        , [&wanted](const QNetworkAddressEntry &entry) { return entry.ip() == wanted; });
+}
+
+void SessionImpl::checkKillSwitch()
+{
+    const bool blocking = isKillSwitchBlocking();
+    if (blocking == m_killSwitchWasBlocking)
+        return;
+
+    m_killSwitchWasBlocking = blocking;
+    if (blocking)
+    {
+        LogMsg(tr("Kill switch: the selected network interface is not available. All BitTorrent traffic is blocked."), Log::CRITICAL);
+    }
+    else
+    {
+        LogMsg(tr("Kill switch: the selected network interface is back. BitTorrent traffic is allowed again."), Log::WARNING);
+    }
+
+    configureListeningInterface();
 }
 
 bool SessionImpl::isAnnouncePublicAsLeecher() const
