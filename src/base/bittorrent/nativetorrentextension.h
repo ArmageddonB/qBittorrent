@@ -28,6 +28,9 @@
 
 #pragma once
 
+#include <atomic>
+#include <memory>
+
 #include <libtorrent/extensions.hpp>
 #include <libtorrent/torrent_handle.hpp>
 
@@ -36,13 +39,16 @@
 class NativeTorrentExtension final : public lt::torrent_plugin
 {
 public:
-    NativeTorrentExtension(const lt::torrent_handle &torrentHandle, ExtensionData *data);
+    NativeTorrentExtension(const lt::torrent_handle &torrentHandle, ExtensionData *data
+            , std::shared_ptr<const std::atomic_bool> uploadDisabled);
     ~NativeTorrentExtension();
 
 private:
+    std::shared_ptr<lt::peer_plugin> new_connection(const lt::peer_connection_handle &peerConnection) override;
     void on_state(lt::torrent_status::state_t state) override;
 
     lt::torrent_handle m_torrentHandle;
     lt::torrent_status::state_t m_state = lt::torrent_status::checking_resume_data;
     ExtensionData *m_data = nullptr;
+    std::shared_ptr<const std::atomic_bool> m_uploadDisabled;
 };

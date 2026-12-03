@@ -423,6 +423,8 @@ namespace BitTorrent
         void setMultiConnectionsPerIpEnabled(bool enabled) override;
         bool multiConnectionsPerPeerIDEnabled() const override;
         void setMultiConnectionsPerPeerIDEnabled(bool enabled) override;
+        bool isUploadDisabled() const override;
+        void setUploadDisabled(bool disabled) override;
         bool validateHTTPSTrackerCertificate() const override;
         void setValidateHTTPSTrackerCertificate(bool enabled) override;
         bool isSSRFMitigationEnabled() const override;
@@ -738,6 +740,7 @@ namespace BitTorrent
         CachedSettingValue<bool> m_IDNSupportEnabled;
         CachedSettingValue<bool> m_multiConnectionsPerIpEnabled;
         CachedSettingValue<bool> m_multiConnectionsPerPeerIDEnabled;
+        CachedSettingValue<bool> m_isUploadDisabled;
         CachedSettingValue<bool> m_validateHTTPSTrackerCertificate;
         CachedSettingValue<bool> m_SSRFMitigationEnabled;
         CachedSettingValue<bool> m_blockPeersOnPrivilegedPorts;

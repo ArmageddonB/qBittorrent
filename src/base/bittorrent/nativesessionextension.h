@@ -28,6 +28,9 @@
 
 #pragma once
 
+#include <atomic>
+#include <memory>
+
 #include <libtorrent/extensions.hpp>
 #include <libtorrent/fwd.hpp>
 #include <libtorrent/session_handle.hpp>
@@ -40,6 +43,7 @@ class NativeSessionExtension final : public lt::plugin
 {
 public:
     bool isSessionListening() const;
+    void setUploadDisabled(bool disabled);
 
 private:
     void added(const lt::session_handle &nativeSession) override;
@@ -53,4 +57,7 @@ private:
 
     mutable QReadWriteLock m_lock;
     bool m_isSessionListening = false;
+
+    // Shared with all torrent/peer extensions. Written from the main thread, read from the libtorrent network thread.
+    std::shared_ptr<std::atomic_bool> m_uploadDisabled = std::make_shared<std::atomic_bool>(false);
 };

@@ -554,6 +554,7 @@ SessionImpl::SessionImpl(QObject *parent)
     , m_IDNSupportEnabled(BITTORRENT_SESSION_KEY(u"IDNSupportEnabled"_s), false)
     , m_multiConnectionsPerIpEnabled(BITTORRENT_SESSION_KEY(u"MultiConnectionsPerIp"_s), false)
     , m_multiConnectionsPerPeerIDEnabled(BITTORRENT_SESSION_KEY(u"MultiConnectionsPerPeerID"_s), false)
+    , m_isUploadDisabled(BITTORRENT_SESSION_KEY(u"UploadDisabled"_s), false)
     , m_validateHTTPSTrackerCertificate(BITTORRENT_SESSION_KEY(u"ValidateHTTPSTrackerCertificate"_s), true)
     , m_SSRFMitigationEnabled(BITTORRENT_SESSION_KEY(u"SSRFMitigation"_s), true)
     , m_blockPeersOnPrivilegedPorts(BITTORRENT_SESSION_KEY(u"BlockPeersOnPrivilegedPorts"_s), false)
@@ -1887,8 +1888,10 @@ void SessionImpl::initializeNativeSession()
 #endif
 
     auto nativeSessionExtension = std::make_shared<NativeSessionExtension>();
+    nativeSessionExtension->setUploadDisabled(isUploadDisabled());
     m_nativeSession->add_extension(nativeSessionExtension);
     m_nativeSessionExtension = nativeSessionExtension.get();
+    LogMsg(tr("Uploading: %1").arg(isUploadDisabled() ? tr("DISABLED") : tr("ENABLED")), Log::INFO);
 }
 
 void SessionImpl::processBannedIPs(lt::ip_filter &filter)
@@ -2296,6 +2299,18 @@ lt::settings_pack SessionImpl::loadLTSettings() const
     case SeedChokingAlgorithm::AntiLeech:
         settingsPack.set_int(lt::settings_pack::seed_choking_algorithm, lt::settings_pack::anti_leech);
         break;
+    }
+
+    if (isUploadDisabled())
+    {
+        // Stop libtorrent from unchoking peers in the first place.
+        // The hard block is done by the peer extension in `NativeTorrentExtension`, which drops every piece request.
+        // Rate-based choker ignores `unchoke_slots_limit`, so force fixed slots.
+        settingsPack.set_int(lt::settings_pack::choking_algorithm, lt::settings_pack::fixed_slots_choker);
+        settingsPack.set_int(lt::settings_pack::unchoke_slots_limit, 0);
+        // Don't offer pieces that peers may request while choked
+        settingsPack.set_int(lt::settings_pack::allowed_fast_set_size, 0);
+        settingsPack.set_int(lt::settings_pack::suggest_mode, lt::settings_pack::no_piece_suggestions);
     }
 
     return settingsPack;
@@ -5366,6 +5381,25 @@ void SessionImpl::setMultiConnectionsPerPeerIDEnabled(const bool enabled)
 
     m_multiConnectionsPerPeerIDEnabled = enabled;
     configureDeferred();
+}
+
+bool SessionImpl::isUploadDisabled() const
+{
+    return m_isUploadDisabled;
+}
+
+void SessionImpl::setUploadDisabled(const bool disabled)
+{
+    if (disabled == m_isUploadDisabled)
+        return;
+
+    m_isUploadDisabled = disabled;
+    // Takes effect immediately for all connected peers, the rest is applied with the other settings
+    if (m_nativeSessionExtension)
+        m_nativeSessionExtension->setUploadDisabled(disabled);
+    configureDeferred();
+
+    LogMsg(tr("Uploading: %1").arg(disabled ? tr("DISABLED") : tr("ENABLED")), Log::INFO);
 }
 
 bool SessionImpl::validateHTTPSTrackerCertificate() const

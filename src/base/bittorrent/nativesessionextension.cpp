@@ -48,6 +48,11 @@ bool NativeSessionExtension::isSessionListening() const
     return m_isSessionListening;
 }
 
+void NativeSessionExtension::setUploadDisabled(const bool disabled)
+{
+    m_uploadDisabled->store(disabled, std::memory_order_relaxed);
+}
+
 void NativeSessionExtension::added(const lt::session_handle &nativeSession)
 {
     m_nativeSession = nativeSession;
@@ -60,7 +65,7 @@ lt::feature_flags_t NativeSessionExtension::implemented_features()
 
 std::shared_ptr<lt::torrent_plugin> NativeSessionExtension::new_torrent(const lt::torrent_handle &torrentHandle, LTClientData clientData)
 {
-    return std::make_shared<NativeTorrentExtension>(torrentHandle, static_cast<ExtensionData *>(clientData));
+    return std::make_shared<NativeTorrentExtension>(torrentHandle, static_cast<ExtensionData *>(clientData), m_uploadDisabled);
 }
 
 void NativeSessionExtension::on_alert(const lt::alert *alert)

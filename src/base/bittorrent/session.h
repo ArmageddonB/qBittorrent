@@ -446,6 +446,8 @@ namespace BitTorrent
         virtual void setMultiConnectionsPerIpEnabled(bool enabled) = 0;
         virtual bool multiConnectionsPerPeerIDEnabled() const = 0;
         virtual void setMultiConnectionsPerPeerIDEnabled(bool enabled) = 0;
+        virtual bool isUploadDisabled() const = 0;
+        virtual void setUploadDisabled(bool disabled) = 0;
         virtual bool validateHTTPSTrackerCertificate() const = 0;
         virtual void setValidateHTTPSTrackerCertificate(bool enabled) = 0;
         virtual bool isSSRFMitigationEnabled() const = 0;

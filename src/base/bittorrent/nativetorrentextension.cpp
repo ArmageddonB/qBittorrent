@@ -28,11 +28,60 @@
 
 #include "nativetorrentextension.h"
 
+#include <libtorrent/peer_connection_handle.hpp>
+#include <libtorrent/peer_info.hpp>
+#include <libtorrent/peer_request.hpp>
 #include <libtorrent/torrent_status.hpp>
 
-NativeTorrentExtension::NativeTorrentExtension(const lt::torrent_handle &torrentHandle, ExtensionData *data)
+namespace
+{
+    // Blocks all uploading to the peer while uploading is disabled.
+    // Every incoming piece request is dropped before libtorrent reads or sends any piece data,
+    // and the peer is choked so it stops sending requests.
+    class NoUploadPeerExtension final : public lt::peer_plugin
+    {
+    public:
+        NoUploadPeerExtension(const lt::peer_connection_handle &peerConnection, std::shared_ptr<const std::atomic_bool> uploadDisabled)
+            : m_peerConnection {peerConnection}
+            , m_uploadDisabled {std::move(uploadDisabled)}
+        {
+        }
+
+    private:
+        bool on_request([[maybe_unused]] const lt::peer_request &request) override
+        {
+            // Returning `true` marks the request as handled, so libtorrent never serves it
+            return m_uploadDisabled->load(std::memory_order_relaxed);
+        }
+
+        void tick() override
+        {
+            if (!m_uploadDisabled->load(std::memory_order_relaxed))
+                return;
+            if (m_peerConnection.is_choked() || m_peerConnection.is_disconnecting())
+                return;
+
+            // libtorrent always keeps at least one optimistic unchoke slot.
+            // Choking that peer would only make libtorrent unchoke another one right away,
+            // so leave it unchoked. Its requests are dropped in `on_request()` anyway.
+            lt::peer_info info;
+            m_peerConnection.get_peer_info(info);
+            if (info.flags & lt::peer_info::optimistic_unchoke)
+                return;
+
+            m_peerConnection.choke_this_peer();
+        }
+
+        lt::peer_connection_handle m_peerConnection;
+        std::shared_ptr<const std::atomic_bool> m_uploadDisabled;
+    };
+}
+
+NativeTorrentExtension::NativeTorrentExtension(const lt::torrent_handle &torrentHandle, ExtensionData *data
+        , std::shared_ptr<const std::atomic_bool> uploadDisabled)
     : m_torrentHandle {torrentHandle}
     , m_data {data}
+    , m_uploadDisabled {std::move(uploadDisabled)}
 {
     // NOTE: `data` may not exist if a torrent is added behind the scenes to download metadata
 
@@ -49,6 +98,11 @@ NativeTorrentExtension::NativeTorrentExtension(const lt::torrent_handle &torrent
 NativeTorrentExtension::~NativeTorrentExtension()
 {
     delete m_data;
+}
+
+std::shared_ptr<lt::peer_plugin> NativeTorrentExtension::new_connection(const lt::peer_connection_handle &peerConnection)
+{
+    return std::make_shared<NoUploadPeerExtension>(peerConnection, m_uploadDisabled);
 }
 
 void NativeTorrentExtension::on_state(const lt::torrent_status::state_t state)

@@ -160,6 +160,7 @@ namespace
 #if LIBTORRENT_VERSION_NUM >= 20013
         MULTI_CONNECTIONS_PER_PEER_ID,
 #endif
+        DISABLE_UPLOAD,
         VALIDATE_HTTPS_TRACKER_CERTIFICATE,
         SSRF_MITIGATION,
         BLOCK_PEERS_ON_PRIVILEGED_PORTS,
@@ -313,6 +314,8 @@ void AdvancedSettings::saveAdvancedSettings() const
     // multiple connections per Peer ID
     session->setMultiConnectionsPerPeerIDEnabled(m_checkBoxMultiConnectionsPerPeerID.isChecked());
 #endif
+    // Disable uploading
+    session->setUploadDisabled(m_checkBoxDisableUpload.isChecked());
     // Validate HTTPS tracker certificate
     session->setValidateHTTPSTrackerCertificate(m_checkBoxValidateHTTPSTrackerCertificate.isChecked());
     // SSRF mitigation
@@ -805,6 +808,9 @@ void AdvancedSettings::loadAdvancedSettings()
             + u' ' + makeLink(u"https://www.libtorrent.org/reference-Settings.html#allow_multiple_connections_per_pid", u"(?)"))
             , &m_checkBoxMultiConnectionsPerPeerID);
 #endif
+    // Disable uploading
+    m_checkBoxDisableUpload.setChecked(session->isUploadDisabled());
+    addRow(DISABLE_UPLOAD, tr("Disable uploading (never send any piece data to peers)"), &m_checkBoxDisableUpload);
     // Validate HTTPS tracker certificate
     m_checkBoxValidateHTTPSTrackerCertificate.setChecked(session->validateHTTPSTrackerCertificate());
     addRow(VALIDATE_HTTPS_TRACKER_CERTIFICATE, (tr("Validate HTTPS tracker certificates")

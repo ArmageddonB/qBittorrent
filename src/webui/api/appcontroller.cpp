@@ -508,6 +508,8 @@ void AppController::preferencesAction()
     data[u"enable_multi_connections_from_same_ip"_s] = session->multiConnectionsPerIpEnabled();
     // Multiple connections per Peer ID
     data[u"enable_multi_connections_from_same_peer_id"_s] = session->multiConnectionsPerPeerIDEnabled();
+    // Disable uploading
+    data[u"disable_upload"_s] = session->isUploadDisabled();
     // Validate HTTPS tracker certificate
     data[u"validate_https_tracker_certificate"_s] = session->validateHTTPSTrackerCertificate();
     // SSRF mitigation
@@ -1222,6 +1224,9 @@ void AppController::setPreferencesAction()
     // Multiple connections per Peer ID
     if (hasKey(u"enable_multi_connections_from_same_peer_id"_s))
         session->setMultiConnectionsPerPeerIDEnabled(it.value().toBool());
+    // Disable uploading
+    if (hasKey(u"disable_upload"_s))
+        session->setUploadDisabled(it.value().toBool());
     // Validate HTTPS tracker certificate
     if (hasKey(u"validate_https_tracker_certificate"_s))
         session->setValidateHTTPSTrackerCertificate(it.value().toBool());
